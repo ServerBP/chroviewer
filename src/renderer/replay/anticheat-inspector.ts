@@ -16,6 +16,7 @@ import {
 
 import type { Rgb } from '../../core/colors';
 import type { AnticheatMark } from '../../core/replay/anticheat';
+import { compareCutScore, noteFrameOf } from '../../core/replay/cut-score';
 import {
   badCutBox,
   bladeOf,
@@ -29,6 +30,7 @@ import {
   type SweepCheck,
 } from '../../core/replay/note-hitbox';
 import type { Replay, ReplayPose } from '../../core/replay/types';
+import { drawScore, faceOf, type FaceLine } from './anticheat-score-view';
 import { mainViewOnly, withoutBloom } from './overlay-material';
 
 /** One cut the reviewer is looking at: a note mark with its recorded cut, and the play's tolerance */
@@ -43,6 +45,25 @@ export interface InspectorFocus {
   noteIndex: number;
   /** The note's box placement on the frame before the cut and on the cut's frame, in the player's space */
   poses: { previous: Matrix4 | null; cut: Matrix4 | null } | null;
+  /** Draws what the cut's score is made of: accuracy bands on the note and the swing before and after the cut */
+  score?: boolean;
+}
+
+/** A cut's score as recorded and as its swing gives it, for the inspector card */
+export interface ScoreInspection {
+  recorded: { before: number; after: number; accuracy: number; total: number; maximum: number };
+  measured: { before: number; after: number; accuracy: number; total: number };
+  beforeDegrees: number;
+  afterDegrees: number;
+  /** Distance of the cut from the note's centre in metres: the replay's, and the swing's plane's */
+  distance: { recorded: number; measured: number | null };
+  /** The note stood where the game had it, so accuracy is judged */
+  placed: boolean;
+  /** The swing's and the recorded cut's lines on the note's face; null without the note */
+  face: { swing: FaceLine | null; recorded: FaceLine | null } | null;
+  /** A dot has no arrow; an arrow always points down its note's face */
+  dot: boolean;
+  mismatched: ('before' | 'after' | 'accuracy')[];
 }
 
 /** What the scene shows about the focused cut, measured from the replay's own frames and the note as drawn */
@@ -57,6 +78,7 @@ export interface Inspection {
   angle: number | null;
   /** Speed of the blade's tip between the two frames (m/s) */
   tipSpeed: number | null;
+  score: ScoreInspection | null;
 }
 
 const SHOW_AROUND = 0.75;
@@ -137,7 +159,7 @@ export class AnticheatInspector {
   private readonly fixed = new Group();
   private readonly onNote = new Group();
   private readonly owned: { geometry: BufferGeometry; material: MeshBasicMaterial }[] = [];
-  private result: Inspection = { frames: null, sweep: null, closer: null, angle: null, tipSpeed: null };
+  private result: Inspection = { frames: null, sweep: null, closer: null, angle: null, tipSpeed: null, score: null };
   private cutPose: Matrix4 | null = null;
   private blades: { previous: { bottom: Vector3; top: Vector3 }; current: { bottom: Vector3; top: Vector3 } } | null =
     null;
@@ -195,6 +217,7 @@ export class AnticheatInspector {
         closer: null,
         angle: null,
         tipSpeed: dt > 0 ? previous.top.distanceTo(current.top) / dt : null,
+        score: null,
       };
       const bladeColor = focus.color;
       this.fixed.add(
@@ -255,7 +278,46 @@ export class AnticheatInspector {
     }
     this.cutPose = focus.poses?.cut?.clone() ?? null;
     this.measure();
+    if (focus.score === true) this.drawScore(focus, replay);
     this.root.visible = true;
+  }
+
+  private drawScore(focus: InspectorFocus, replay: Replay) {
+    // Notes cut on the same frame share its time; the mark's note tells them apart
+    const ref = focus.mark.note;
+    const event = replay.notes.find(
+      (note) =>
+        note.eventType === 1 &&
+        Math.abs(note.time - focus.mark.time) < 1e-4 &&
+        (ref === null || (note.noteId.lineIndex === ref.line && note.noteId.lineLayer === ref.layer && note.noteId.colorType === ref.color)),
+    );
+    if (event === undefined) return;
+    const pose = focus.poses?.cut ?? focus.poses?.previous ?? null;
+    const comparison = compareCutScore(event, replay.poses, noteFrameOf(pose));
+    if (comparison === null) return;
+    const drawing = drawScore(comparison, event, pose, focus.color);
+    // The bands go where the note was cut, like its boxes; the swing stays where it happened
+    const placed = this.track(drawing.onNote);
+    if (pose !== null) {
+      placed.matrixAutoUpdate = false;
+      placed.matrix.copy(pose);
+      this.fixed.add(placed);
+    }
+    this.fixed.add(this.track(drawing.fixed));
+    this.result = {
+      ...this.result,
+      score: {
+        recorded: comparison.recorded,
+        measured: comparison.measured,
+        beforeDegrees: comparison.swing.beforeDegrees,
+        afterDegrees: comparison.swing.afterDegrees,
+        distance: comparison.distance,
+        placed: comparison.placed,
+        mismatched: comparison.mismatched,
+        face: faceOf(comparison, event, pose),
+        dot: focus.dot,
+      },
+    };
   }
 
   /** Places the note's parts: travelling with the note before the cut, where it was cut from then on */
@@ -328,7 +390,7 @@ export class AnticheatInspector {
     this.goodBox = null;
     this.goodMaterial = null;
     this.cutLine = null;
-    this.result = { frames: null, sweep: null, closer: null, angle: null, tipSpeed: null };
+    this.result = { frames: null, sweep: null, closer: null, angle: null, tipSpeed: null, score: null };
     this.root.visible = false;
   }
 

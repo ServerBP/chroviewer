@@ -528,13 +528,16 @@
       "loopHint": "Plays the second around the cut again and again",
       "ortho": "Ortho",
       "orthoOn": "On",
-      "orthoLarge": "Large"
+      "orthoLarge": "Large",
+      "score": "Score",
+      "scoreHint": "Accuracy bands on the note and the swing before and after it, on every cut looked at"
     },
     "check": {
       "button": "Check every cut",
       "running": "Checking cut {done} of {total}…",
       "result": "{checked} good cuts checked; on {missed} the blade stayed further from the box than people's cuts ever do here.",
-      "spread": "Box size the blade needed: median {median}×, 99% {high}×, largest {max}× (people: 99% within the box, all within 4×)"
+      "spread": "Box size the blade needed: median {median}×, 99% {high}×, largest {max}× (people: 99% within the box, all within 4×)",
+      "scoreResult": "On {mismatched} the recorded score differs from what the swing gives."
     },
     "inspector": {
       "title": "Cut",
@@ -569,7 +572,25 @@
       "ratingsOf": "{before}% / {after}%",
       "frames": "Frame gap",
       "legend": "Box around the note: its good-cut box where it was cut (the faint one where it was a frame earlier; the game may test either), green when the blade touched it, amber when it missed by no more than people's cuts do in this check, red beyond that. White box: the bad-cut box. Faint and solid bars: the blade one frame before the cut and at it, with its sweep between. White dot, plane and bar: the recorded cut point, cut plane and saber direction. Green wedge: the directions the game accepts; the bar across it is the cut, red when outside.",
-      "sweepHitPrevious": "yes, where the note was a frame earlier"
+      "sweepHitPrevious": "yes, where the note was a frame earlier",
+      "score": "Score: recorded / swing",
+      "scoreBefore": "Swing before",
+      "scoreAfter": "Swing after",
+      "scoreAccuracy": "Accuracy",
+      "scoreTotal": "Total",
+      "scoreTotalOf": "{recorded} of {maximum} / {measured}",
+      "scoreSwing": "{recorded} / {measured} ({degrees}° of {needed}°)",
+      "scoreCentre": "{recorded} / {measured} ({recordedDistance} / {measuredDistance} cm from the centre)",
+      "scoreCentreUnplaced": "{recorded} / not judged ({recordedDistance} / {measuredDistance} cm: the note was drawn elsewhere)",
+      "scoreBand": "Recorded accuracy needs",
+      "scoreBandOf": "{from}–{to} cm from the centre",
+      "scoreBandCentre": "within {to} cm of the centre",
+      "scoreBandEdge": "{from} cm or more from the centre",
+      "scoreLegend": "Note face: the accuracy bands square to the swing, green for 15 in the middle strip and a point less every 2 cm out; dashed white: the band the recorded accuracy needs; white line: the cut the replay recorded; saber-coloured line: the plane the blade swung through, red when it gives another accuracy. Bars: how far the blade swung before and after the cut as the game counts it, the full score’s 100° and 60° marked, the dashed mark where the recorded points put it. The same bands and swing are drawn on the note and at the saber’s hilt in the scene.",
+      "scoreFigure": "The cut on the note’s face with its accuracy bands, and the swing before and after it",
+      "scoreNoFace": "The swing lies almost flat against the note’s face",
+      "scoreGaugeBefore": "Swing before the cut: {degrees}° of {needed}°",
+      "scoreGaugeAfter": "Swing after the cut: {degrees}° of {needed}°"
     }
   }
 }

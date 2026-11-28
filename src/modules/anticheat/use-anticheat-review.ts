@@ -15,6 +15,7 @@ import {
   marksInOrder,
   sceneMarks,
   toleranceOf,
+  type PlacedFinding,
   type PlacedMark,
 } from './anticheat-marks';
 import type { AnticheatViewState, CutCheckState } from './anticheat-panel';
@@ -46,6 +47,7 @@ const SABER_COLORS: [Rgb, Rgb] = [
   [0.35, 0.65, 1],
 ];
 const CHECKED_KEY = 'checkedCuts';
+export const SCORE_KEY = 'scoreAgainstSwing';
 
 function cutOf(event: ReplayNoteEvent): AnticheatCut {
   return {
@@ -110,6 +112,58 @@ function checkedFinding(results: CutCheck[], replay: Replay): AnticheatFinding |
   };
 }
 
+const PARTS = { before: 'swing before', after: 'swing after', accuracy: 'accuracy' } as const;
+
+/** Good cuts whose recorded score the swing doesn't give, most points over first */
+function scoredFinding(results: CutCheck[], replay: Replay): AnticheatFinding | null {
+  const mismatched = results
+    .flatMap((result) => (result.score !== null && result.score.mismatched.length > 0 ? [{ result, score: result.score }] : []))
+    .sort((left, right) => right.score.difference.total - left.score.difference.total);
+  if (mismatched.length === 0) return null;
+  const marks: AnticheatMark[] = mismatched.slice(0, 400).flatMap(({ result, score }) => {
+    const event = replay.notes[result.eventIndex];
+    if (event === undefined) return [];
+    const parts = score.mismatched.map((part) => `${PARTS[part]} ${String(score.recorded[part])} vs ${String(score.measured[part])}`);
+    return [
+      {
+        kind: 'note',
+        time: result.time,
+        end: result.time,
+        hand: event.saberType === 0 ? 0 : 1,
+        note: {
+          time: event.noteId.time,
+          line: event.noteId.lineIndex,
+          layer: event.noteId.lineLayer,
+          color: event.noteId.colorType,
+          direction: event.noteId.cutDirection,
+        },
+        value: score.recorded.total,
+        expected: score.measured.total,
+        label: `recorded ${String(score.recorded.total)}, the swing gives ${String(score.measured.total)} (${parts.join(', ')})`,
+        cut: cutOf(event),
+      },
+    ];
+  });
+  const over = mismatched.filter(({ score }) => score.difference.total > 0).length;
+  return {
+    id: SCORE_KEY,
+    severity: 'notice',
+    category: 'viewer',
+    title: 'Score doesn’t match the swing',
+    detail: `Good cuts whose recorded score differs from the one their swing gives, rebuilt from the recorded frames the way the game rates swings (${String(over)} scored more than the swing gives). On people’s replays the swing gives the recorded points on about 199 cuts in 200.`,
+    marks,
+    series: null,
+    markTotal: mismatched.length,
+  };
+}
+
+/** The viewer's score check, and the file's own findings about the score, show each cut's score parts */
+const SCORE_FINDINGS = new Set([SCORE_KEY, 'scoreReconstructionDiscrepancy', 'reportedCutRatingDisagreement']);
+function isScoreFinding(findings: PlacedFinding[], key: string) {
+  const finding = findings.find((entry) => entry.key === key)?.finding;
+  return finding !== undefined && SCORE_FINDINGS.has(finding.id);
+}
+
 /** Everything the anticheat panel and the scene need to review a BeatKhana anticheat file */
 export function useAnticheatReview({ replay, view, transport, songBpm, sceneKey, ready, initialMark }: ReviewOptions) {
   const base = replay?.anticheat ?? null;
@@ -122,6 +176,7 @@ export function useAnticheatReview({ replay, view, transport, songBpm, sceneKey,
     hitboxes: 'marked',
     figures: false,
     camera: 'close',
+    score: false,
   });
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const [cutCheck, setCutCheck] = useState<CutCheckState>({ running: false, done: 0, total: 0, results: null });
@@ -132,22 +187,24 @@ export function useAnticheatReview({ replay, view, transport, songBpm, sceneKey,
     setSelected(null);
     setFocused(null);
     setHiddenPlayers(new Set());
-    setViewState({ hitboxes: 'marked', figures: false, camera: 'close' });
+    setViewState({ hitboxes: 'marked', figures: false, camera: 'close', score: false });
     setCutCheck({ running: false, done: 0, total: 0, results: null });
   }, [base]);
 
   // The file's findings, plus the viewer's own check once it ran
   const anticheat: AnticheatAttachment | null = useMemo(() => {
     if (base === null || replay === null || cutCheck.results === null) return base;
-    const extra = checkedFinding(cutCheck.results, replay);
-    if (extra === null) return base;
+    const extra = [checkedFinding(cutCheck.results, replay), scoredFinding(cutCheck.results, replay)].filter(
+      (finding): finding is AnticheatFinding => finding !== null,
+    );
+    if (extra.length === 0) return base;
     if (base.kind === 'report')
-      return { ...base, report: { ...base.report, findings: [...base.report.findings, extra] } };
+      return { ...base, report: { ...base.report, findings: [...base.report.findings, ...extra] } };
     const [first, ...rest] = base.comparison.players;
     if (first === undefined) return base;
     return {
       ...base,
-      comparison: { ...base.comparison, players: [{ ...first, findings: [...first.findings, extra] }, ...rest] },
+      comparison: { ...base.comparison, players: [{ ...first, findings: [...first.findings, ...extra] }, ...rest] },
     };
   }, [base, cutCheck.results, replay]);
 
@@ -184,10 +241,17 @@ export function useAnticheatReview({ replay, view, transport, songBpm, sceneKey,
     const current = view();
     if (current === undefined || !ready) return;
     current.setAnticheatFocus(
-      focused === null ? null : { mark: focused.mark, tolerance, color: SABER_COLORS[focused.mark.hand === 0 ? 0 : 1] },
+      focused === null
+        ? null
+        : {
+            mark: focused.mark,
+            tolerance,
+            color: SABER_COLORS[focused.mark.hand === 0 ? 0 : 1],
+            score: viewState.score || isScoreFinding(findings, focused.finding),
+          },
     );
     setInspection(null);
-  }, [focused, tolerance, ready, sceneKey, view]);
+  }, [focused, tolerance, ready, sceneKey, view, viewState.score, findings]);
 
   useEffect(() => {
     const current = view();
@@ -321,6 +385,26 @@ export function useAnticheatReview({ replay, view, transport, songBpm, sceneKey,
       window.removeEventListener('keydown', onKey);
     };
   }, [anticheat, step, frame, replayCut]);
+
+  // A file that says the score doesn't add up gets the cut check at once, which finds the notes it differs on
+  const checkedFor = useRef<unknown>(null);
+  const runCheck = useRef(checkCuts);
+  runCheck.current = checkCuts;
+  useEffect(() => {
+    if (!ready || base === null || checkedFor.current === base || cutCheck.running) return;
+    const findings = base.kind === 'report' ? base.report.findings : (base.comparison.players[0]?.findings ?? []);
+    if (!findings.some((finding) => SCORE_FINDINGS.has(finding.id) && finding.severity !== 'info')) return;
+    // The scene matches the replay's cuts to the map's notes a moment after it is ready
+    const timer = window.setInterval(() => {
+      if (view()?.replayMatched !== true) return;
+      window.clearInterval(timer);
+      checkedFor.current = base;
+      void runCheck.current();
+    }, 250);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [ready, base, cutCheck.running, view]);
 
   // A link can name a place: focus the mark nearest that song time once the scene is ready, once per file
   const linkedFor = useRef<unknown>(null);

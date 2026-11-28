@@ -24,6 +24,8 @@ export interface AnticheatViewState {
   figures: boolean;
   /** The camera's view of the focused cut */
   camera: InspectView;
+  /** Every focused cut shows its score's parts, not only those the score check found */
+  score: boolean;
 }
 
 export interface CutCheckState {
@@ -235,6 +237,7 @@ function CheckSummary({ check }: { check: CutCheckState }) {
   return (
     <div className="grid gap-1 text-xs">
       <p className="m-0">{t('result', { checked: results.length, missed: missed.length })}</p>
+      <p className="m-0">{t('scoreResult', { mismatched: results.filter((result) => (result.score?.mismatched.length ?? 0) > 0).length })}</p>
       <p className="text-muted-foreground m-0 tabular-nums">
         {t('spread', { median: number(at(0.5), 2), high: number(at(0.99), 2), max: number(sorted.at(-1), 2) })}
       </p>
@@ -450,6 +453,19 @@ export function AnticheatPanel({
                   </ToggleGroup>
                 </>
               )}
+              <label htmlFor="anticheat-score" className="text-muted-foreground text-xs">
+                {t('view.score')}
+              </label>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="anticheat-score"
+                  checked={view.score}
+                  onCheckedChange={(score) => {
+                    onView({ score });
+                  }}
+                />
+                <span className="text-muted-foreground text-xs">{t('view.scoreHint')}</span>
+              </div>
               <label htmlFor="anticheat-figures" className="text-muted-foreground text-xs">
                 {t('view.figures')}
               </label>

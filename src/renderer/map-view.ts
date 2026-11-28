@@ -19,6 +19,7 @@ import { isForcedLightshowMode, shouldShowMapObjects, type LightshowMode } from 
 import { sampleNoodlePlayerTrack } from '../core/noodle-runtime';
 import { applyReplayHeightEvents, applyReplayNoteEvents, type MapRenderData } from '../core/placement/map-render-data';
 import type { AnticheatMark } from '../core/replay/anticheat';
+import { compareCutScore, noteFrameOf, type ScoreComparison } from '../core/replay/cut-score';
 import type { HitScoreVisualizerConfig } from '../core/replay/hit-score-visualizer';
 import {
   bladeOf,
@@ -87,6 +88,8 @@ export interface CutCheck {
   scaleNeeded: number;
   cutScaleNeeded: number;
   previousScaleNeeded: number;
+  /** The recorded score against the one the swing gives, with the note where it was drawn at the cut */
+  score: ScoreComparison | null;
 }
 
 export class MapView implements RenderView {
@@ -341,7 +344,7 @@ export class MapView implements RenderView {
   }
 
   /** The cut a reviewer is looking at: its note's boxes where it was cut, the blade's sweep and the arrow's tolerance */
-  setAnticheatFocus(focus: { mark: AnticheatMark; tolerance: number | null; color: InspectorFocus['color'] } | null) {
+  setAnticheatFocus(focus: { mark: AnticheatMark; tolerance: number | null; color: InspectorFocus['color']; score?: boolean } | null) {
     const note = focus?.mark.note;
     if (focus === null || note === null || note === undefined) {
       this.focusNote = -1;
@@ -445,6 +448,7 @@ export class MapView implements RenderView {
           hits: scaleNeeded <= 1,
           cutScaleNeeded: cutScale,
           previousScaleNeeded: previousScale,
+          score: compareCutScore(event, replay.poses, noteFrameOf(poses.cut ?? poses.previous)),
         });
       }
       if (done % 40 === 39) {
@@ -455,6 +459,11 @@ export class MapView implements RenderView {
     onProgress?.(cuts.length, cuts.length);
     this.mapObjects.invalidate();
     return results;
+  }
+
+  /** Whether the replay's cuts have been matched to the map's notes, which the cut check needs */
+  get replayMatched() {
+    return this.replayView.currentReplay !== null && this.data?.notes.some((note) => note.replayEndTime !== undefined) === true;
   }
 
   get matchedAnticheatNotes() {
