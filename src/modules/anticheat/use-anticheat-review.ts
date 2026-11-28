@@ -72,9 +72,8 @@ function checkedFinding(results: CutCheck[], replay: Replay): AnticheatFinding |
     .filter((result) => result.scaleNeeded > HUMAN_SCALE_NEEDED)
     .sort((left, right) => right.scaleNeeded - left.scaleNeeded);
   if (missed.length === 0) return null;
-  const events = new Map(replay.notes.map((event) => [event.time, event]));
   const marks: AnticheatMark[] = missed.slice(0, 400).flatMap((result) => {
-    const event = events.get(result.time);
+    const event = replay.notes[result.eventIndex];
     if (event === undefined) return [];
     return [
       {

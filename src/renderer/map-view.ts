@@ -75,6 +75,8 @@ function fullscreenTriangle() {
 /** One good cut checked against its note's box */
 export interface CutCheck {
   time: number;
+  /** The cut's event in the replay's notes */
+  eventIndex: number;
   noteIndex: number;
   dot: boolean;
   hits: boolean;
@@ -403,16 +405,24 @@ export class MapView implements RenderView {
     const data = this.data;
     const replay = this.replayView.currentReplay;
     if (data === null || replay === null) return [];
-    const byTime = new Map<number, number>();
-    for (const [index, note] of data.notes.entries())
-      if (note.replayEndTime !== undefined) byTime.set(note.replayEndTime, index);
-    const cuts = replay.notes
-      .filter((event) => event.eventType === 1 && byTime.has(event.time))
-      .sort((left, right) => left.time - right.time);
+    // Notes cut on the same frame share their cut time, so the note's lane, layer and colour tell them apart
+    const keyOf = (time: number, lineIndex: number, lineLayer: number, colorType: number) =>
+      `${String(time)}|${String(lineIndex)}|${String(lineLayer)}|${String(colorType)}`;
+    const byCut = new Map<string, number>();
+    for (const [index, note] of data.notes.entries()) {
+      const identity = note.replayIdentity;
+      if (note.replayEndTime !== undefined && identity !== undefined)
+        byCut.set(keyOf(note.replayEndTime, identity.lineIndex, identity.lineLayer, identity.colorType), index);
+    }
+    const noteOf = (event: ReplayNoteEvent) =>
+      byCut.get(keyOf(event.time, event.noteId.lineIndex, event.noteId.lineLayer, event.noteId.colorType));
+    const cuts = [...replay.notes.entries()]
+      .filter(([, event]) => event.eventType === 1 && noteOf(event) !== undefined)
+      .sort(([, left], [, right]) => left.time - right.time);
     const results: CutCheck[] = [];
 
-    for (const [done, event] of cuts.entries()) {
-      const index = byTime.get(event.time) ?? -1;
+    for (const [done, [eventIndex, event]] of cuts.entries()) {
+      const index = noteOf(event) ?? -1;
       const around = frameAround(replay.poses, event.time);
       const note = data.notes[index];
       const poses = note === undefined ? null : this.posesAtCut(index, event.time);
@@ -428,6 +438,7 @@ export class MapView implements RenderView {
         const scaleNeeded = Math.min(cutScale, previousScale);
         results.push({
           time: event.time,
+          eventIndex,
           noteIndex: index,
           dot: note.dot,
           scaleNeeded,
