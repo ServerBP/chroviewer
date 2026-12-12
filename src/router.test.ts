@@ -114,7 +114,7 @@ test('selects Spider Slider Sticks through aliases, canonical URLs and per-playe
   expect(z.parse(viewerSearchSchema, parseUrlSearch('?saber=euc')).settings?.saberModel).toBe('euc');
 });
 
-for (const model of ['sc-saber', 'sc-saber-cc'] as const) {
+for (const model of ['sc-saber', 'sc-saber-cc', 'speed-cup', 'saba-cup'] as const) {
   test(`selects ${model} through query aliases and per-player overlay settings`, () => {
     for (const query of [
       `?saber=${model}`,

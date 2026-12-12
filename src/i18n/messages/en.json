@@ -197,8 +197,10 @@
         "cube-community-v1": "Cube Community V1",
         "default": "Default",
         "euc": "European Championship",
+        "saba-cup": "SABA Cup Saber",
         "sc-saber": "SC Saber",
         "sc-saber-cc": "SC Saber CC",
+        "speed-cup": "Speed Cup Saber",
         "spider-slider-sticks": "Spider Slider Sticks"
       },
       "saberBladeLength": "Blade length",

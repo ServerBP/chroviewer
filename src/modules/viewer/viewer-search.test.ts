@@ -80,7 +80,7 @@ test('TARF sources discard map selection while preserving independent preview pa
   });
 });
 
-for (const saberModel of ['sc-saber', 'sc-saber-cc'] as const) {
+for (const saberModel of ['sc-saber', 'sc-saber-cc', 'speed-cup', 'saba-cup'] as const) {
   test(`shared replay links preserve ${saberModel}`, () => {
     const share = viewerSearchForShare({ type: 'replay', replayUrl: 'https://example.com/replay.bsor' }, 12, {
       saberModel,

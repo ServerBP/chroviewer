@@ -2,9 +2,11 @@ import {
   AddEquation,
   CustomBlending,
   DoubleSide,
+  OneFactor,
   OneMinusSrcAlphaFactor,
   ShaderMaterial,
   SrcAlphaFactor,
+  ZeroFactor,
   type Texture,
 } from 'three';
 
@@ -30,19 +32,20 @@ void main() {
 `;
 
 // Port of Ikeiwa's BeatSaber/Fire Trail (MIT); see public/sabers/cg5-trail-shader-LICENSE.txt.
-const CG5_TRAIL_FRAG = /* glsl */ `
+const FIRE_TRAIL_FRAG = /* glsl */ `
 uniform vec3 _Color;
 uniform sampler2D _TrailTexture;
 uniform sampler2D _DisplaceTexture;
 uniform float _Time;
 uniform float _DispPower;
+uniform float _DispScaleX;
 uniform float _DispSpeed;
 uniform float _Glow;
 varying float vTrailAlpha;
 varying vec2 vTrailUv;
 void main() {
   vec2 displacement = vec2(
-    texture2D(_DisplaceTexture, vTrailUv + vec2(0.0, _Time * _DispSpeed)).r * 2.0,
+    texture2D(_DisplaceTexture, vTrailUv + vec2(0.0, _Time * _DispSpeed)).r * _DispScaleX,
     texture2D(_DisplaceTexture, vTrailUv + vec2(0.0, _Time * 2.0 * _DispSpeed)).g
   );
   float displacedMask = texture2D(_TrailTexture, vTrailUv + displacement * _DispPower).r;
@@ -67,16 +70,23 @@ export function createCg5SaberGlowMaterial(fog: FogUniforms, color: Rgb, glow: n
   });
 }
 
-export function createCg5SaberTrailMaterial(color: Rgb, trail: Texture, displacement: Texture) {
+export function createFireSaberTrailMaterial(
+  color: Rgb,
+  trail: Texture,
+  displacement: Texture,
+  model: 'cg5' | 'speed-cup',
+) {
+  const speedCup = model === 'speed-cup';
   return new ShaderMaterial({
     vertexShader: SABER_TRAIL_VERT,
-    fragmentShader: CG5_TRAIL_FRAG,
+    fragmentShader: FIRE_TRAIL_FRAG,
     uniforms: {
       _Color: { value: linearColor(color) },
       _TrailTexture: { value: trail },
       _DisplaceTexture: { value: displacement },
       _Time: { value: 0 },
       _DispPower: { value: 0.2 },
+      _DispScaleX: { value: speedCup ? 1.25 : 2 },
       _DispSpeed: { value: -1 },
       _Glow: { value: 12 },
     },
@@ -88,7 +98,8 @@ export function createCg5SaberTrailMaterial(color: Rgb, trail: Texture, displace
     blendSrc: SrcAlphaFactor,
     blendDst: OneMinusSrcAlphaFactor,
     blendEquationAlpha: AddEquation,
-    blendSrcAlpha: SrcAlphaFactor,
-    blendDstAlpha: OneMinusSrcAlphaFactor,
+    // Speed Cup's compiled Fire Trail writes only RGB.
+    blendSrcAlpha: speedCup ? ZeroFactor : SrcAlphaFactor,
+    blendDstAlpha: speedCup ? OneFactor : OneMinusSrcAlphaFactor,
   });
 }

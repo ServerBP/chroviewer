@@ -1,5 +1,11 @@
 # Asset attributions
 
+## Cup sabers
+
+- Speed Cup Saber (XA-BSSC-V3) by Xanadu and SABA Cup Saber by patsanmck, from the supplied saber bundles.
+- The Speed Cup fire trail uses the existing MIT-licensed shader adaptation credited below.
+- See [port notes](docs/cup-sabers.md) for materials, native trails and re-export.
+
 ## SC sabers
 
 - SC Saber and SC Saber CC by KudneuS, from the supplied saber bundles.
