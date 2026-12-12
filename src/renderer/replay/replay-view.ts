@@ -35,11 +35,9 @@ import { shaderUniformValue } from '../materials/shared';
 import type { Figure } from './anticheat-figures';
 import type { InspectorFocus } from './anticheat-inspector';
 import { AnticheatOverlay, type Ghost, type SwingPath } from './anticheat-overlay';
-import { createFireSaberTrailMaterial } from './cg5-saber-materials';
-import { createSabaCupTrailMaterial } from './cup-saber-materials';
+import { createCg5SaberTrailMaterial } from './cg5-saber-materials';
 import {
   createCustomSaberInstance,
-  customSaberTrailDuration,
   customSaberTrailPoints,
   isCustomSaberModel,
   loadCustomSaberTrailDisplacementTexture,
@@ -436,9 +434,8 @@ export class ReplayView {
     }
     this.saberSettings = { ...settings };
     for (const saber of this.replaySabers) setReplaySaberSettings(saber, settings);
-    const saberTrailDuration = customSaberTrailDuration(settings.saberModel, settings.saberTrailDuration);
     for (const trail of this.replayTrails) {
-      setReplaySaberTrailSettings(trail, { ...settings, saberTrailDuration });
+      setReplaySaberTrailSettings(trail, settings);
       // Trails would cover the cut being inspected and the markers
       if (this.inspecting || this.figureMode) trail.mesh.visible = false;
     }
@@ -705,18 +702,14 @@ export class ReplayView {
         const side = index === 0 ? 0 : 1;
         const color = this.saberColors[side];
         if (trail === undefined) continue;
-        let trailMaterial: ShaderMaterial;
-        if (model === 'sc-saber' || model === 'sc-saber-cc') {
-          trailMaterial = createScSaberTrailMaterial(model === 'sc-saber-cc', side, color, trailTexture);
-        } else if (model === 'spider-slider-sticks') {
-          trailMaterial = createSpiderSaberTrailMaterial(color, trailTexture);
-        } else if (model === 'saba-cup') {
-          trailMaterial = createSabaCupTrailMaterial(color, trailTexture);
-        } else if ((model === 'cg5' || model === 'speed-cup') && displacementTexture !== undefined) {
-          trailMaterial = createFireSaberTrailMaterial(color, trailTexture, displacementTexture, model);
-        } else {
-          trailMaterial = createSaberTrailMaterial(color, trailTexture);
-        }
+        const trailMaterial =
+          model === 'sc-saber' || model === 'sc-saber-cc'
+            ? createScSaberTrailMaterial(model === 'sc-saber-cc', side, color, trailTexture)
+            : model === 'spider-slider-sticks'
+              ? createSpiderSaberTrailMaterial(color, trailTexture)
+              : displacementTexture === undefined
+                ? createSaberTrailMaterial(color, trailTexture)
+                : createCg5SaberTrailMaterial(color, trailTexture, displacementTexture);
         setReplaySaberTrailMaterial(trail, trailMaterial);
         this.customSaberMaterials.push(trailMaterial);
       }
@@ -740,7 +733,7 @@ export class ReplayView {
       const timeUniform: IUniform<number> | undefined = trail.mesh.material.uniforms._Time;
       if (timeUniform !== undefined) timeUniform.value = time;
     }
-    const duration = this.replayTrails[0]?.settings.saberTrailDuration ?? this.saberSettings.saberTrailDuration;
+    const duration = this.saberSettings.saberTrailDuration;
     if (!this.saberSettings.showSaberTrails || time === this.replayTrailTime) return;
     if (time < this.replayTrailTime || time - this.replayTrailTime > duration) this.clearTrails();
     const last = this.replayTrails[0]?.nodes.at(-1);

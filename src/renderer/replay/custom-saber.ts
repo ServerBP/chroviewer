@@ -14,12 +14,11 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import type { Rgb } from '../../core/colors';
-import { DEFAULT_REPLAY_TRAIL_SETTINGS, type ReplaySaberModelId } from '../../core/viewer-settings';
+import type { ReplaySaberModelId } from '../../core/viewer-settings';
 import type { FogUniforms } from '../bloomfog/pipeline';
 import { createSaberGlowMaterial } from '../materials/map-object-materials';
 import type { MaterialTexture } from '../materials/shared';
 import { createCg5SaberGlowMaterial } from './cg5-saber-materials';
-import { createCupSaberMaterial, readCupSaberSurface } from './cup-saber-materials';
 import { createReplaySurfaceMaterial, type ReplayDirectionalLights, type ReplaySurface } from './replay-headset';
 import { createScSaberMaterial, readScSaberSurface, type ScSaberSurface } from './sc-saber-materials';
 import { createSpiderSaberFresnelMaterial, createSpiderSaberGlowMaterial } from './spider-saber-materials';
@@ -36,7 +35,6 @@ interface CustomSaberPart {
   role: CustomSaberMaterialRole;
   texture?: MaterialTexture;
   scSurface?: ScSaberSurface;
-  cupSurface?: ReturnType<typeof readCupSaberSurface>;
 }
 
 interface CustomSaberTemplate {
@@ -59,8 +57,6 @@ interface CustomSaberTrailDefinition {
   base: number;
   tip: number;
   texture: string;
-  displacement?: string;
-  duration?: number;
 }
 
 const MODEL_PATHS: Record<CustomSaberModelId, string> = {
@@ -69,28 +65,12 @@ const MODEL_PATHS: Record<CustomSaberModelId, string> = {
   'cube-community-new': 'cube-community-new.glb',
   'cube-community-v1': 'cube-community-v1.glb',
   euc: 'euc.glb',
-  'saba-cup': 'saba-cup.glb',
   'sc-saber': 'sc-saber.glb',
   'sc-saber-cc': 'sc-saber-cc.glb',
-  'speed-cup': 'speed-cup.glb',
   'spider-slider-sticks': 'spider-slider-sticks.glb',
 };
 
 const MODEL_TRAILS: Record<CustomSaberModelId, CustomSaberTrailDefinition> = {
-  // SabersCore converts the bundle's legacy trail frames using 30 frames per 0.4 seconds.
-  'saba-cup': {
-    base: 0.7270000288262963,
-    tip: 1.0070000002160668,
-    texture: 'saba-cup-trail.png',
-    duration: (5 / 30) * 0.4,
-  },
-  'speed-cup': {
-    base: 0.8045000433921814,
-    tip: 1.0045000314712524,
-    texture: 'speed-cup-trail.png',
-    displacement: 'speed-cup-trail-displacement.png',
-    duration: (16 / 30) * 0.4,
-  },
   'sc-saber': {
     base: 0.10000000149011612,
     tip: 1.0045000314712524,
@@ -115,7 +95,6 @@ const MODEL_TRAILS: Record<CustomSaberModelId, CustomSaberTrailDefinition> = {
     base: 0.9045000076293945,
     tip: 1.0045000314712524,
     texture: 'cg5-trail.png',
-    displacement: 'cg5-trail-displacement.png',
   },
   'cube-community-new': {
     base: 0.8,
@@ -185,11 +164,13 @@ function loadTexture(fileName: string) {
     .then((texture) => {
       // CG5's fire shader reads masks and displacement, not sRGB colors.
       texture.colorSpace =
-        fileName.startsWith('cg5-') || fileName.startsWith('speed-cup-') || fileName === 'sc-saber-hologram.png'
-          ? NoColorSpace
-          : SRGBColorSpace;
+        fileName.startsWith('cg5-') || fileName === 'sc-saber-hologram.png' ? NoColorSpace : SRGBColorSpace;
+      if (fileName === 'cg5-trail-displacement.png') {
+        texture.wrapS = RepeatWrapping;
+        texture.wrapT = RepeatWrapping;
+      }
       texture.name = fileName;
-      if (fileName.endsWith('-displacement.png') || fileName === 'sc-saber-hologram.png') {
+      if (fileName === 'sc-saber-hologram.png') {
         texture.wrapS = RepeatWrapping;
         texture.wrapT = RepeatWrapping;
       }
@@ -238,7 +219,6 @@ async function loadTemplate(model: CustomSaberModelId): Promise<CustomSaberTempl
           colorIndex: colorIndex(model, source.name, role, side),
           role,
           scSurface: hologram === undefined ? undefined : readScSaberSurface(source),
-          cupSurface: model === 'speed-cup' || model === 'saba-cup' ? readCupSaberSurface(source) : undefined,
           texture: texture === undefined ? undefined : { texture, scale: [1, 1], offset: [0, 0] },
         });
       });
@@ -292,7 +272,6 @@ export async function createCustomSaberInstance(
     if (part.scSurface !== undefined && template.hologram !== undefined) {
       return createScSaberMaterial(fog, materialColor, part.scSurface, template.hologram);
     }
-    if (part.cupSurface !== undefined) return createCupSaberMaterial(fog, materialColor, part.cupSurface);
     if (model === 'spider-slider-sticks') {
       return part.role === 'custom-glow'
         ? createSpiderSaberGlowMaterial(fog, materialColor)
@@ -338,13 +317,7 @@ export function loadCustomSaberTrailTexture(model: CustomSaberModelId) {
 }
 
 export function loadCustomSaberTrailDisplacementTexture(model: CustomSaberModelId) {
-  const { displacement } = MODEL_TRAILS[model];
-  return displacement === undefined ? Promise.resolve(undefined) : loadTexture(displacement);
-}
-
-export function customSaberTrailDuration(model: ReplaySaberModelId, duration: number) {
-  if (model === 'default' || duration !== DEFAULT_REPLAY_TRAIL_SETTINGS.saberTrailDuration) return duration;
-  return MODEL_TRAILS[model].duration ?? duration;
+  return model === 'cg5' ? loadTexture('cg5-trail-displacement.png') : Promise.resolve(undefined);
 }
 
 export function isCustomSaberModel(model: ReplaySaberModelId): model is CustomSaberModelId {
