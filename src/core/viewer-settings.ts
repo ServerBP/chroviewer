@@ -120,8 +120,10 @@ export const replaySaberModelIds = [
   'cube-community-new',
   'cube-community-v1',
   'euc',
+  'saba-cup',
   'sc-saber',
   'sc-saber-cc',
+  'speed-cup',
   'spider-slider-sticks',
 ] as const;
 
